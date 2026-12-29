@@ -37,12 +37,12 @@ func Render(s *model.State) (map[string][]byte, error) {
 			continue
 		}
 		outbounds = append(outbounds, singBoxOutbound(s, kind, n))
-		if kind != "anytls" {
+		inMihomo, inURI := portableFormats(kind, s.HY2CA != "")
+		if inMihomo {
 			proxies = append(proxies, mihomoProxy(s, kind, n))
-			// A URI cannot portably carry this private CA and verified name policy.
-			if kind != "hy2" || s.HY2CA == "" {
-				links = append(links, shareLink(s, kind, n))
-			}
+		}
+		if inURI {
+			links = append(links, shareLink(s, kind, n))
 		}
 	}
 

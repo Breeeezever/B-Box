@@ -153,9 +153,12 @@ func wizard(old *model.State) (result *model.State, err error) {
 	} else {
 		s.Subscription = nil
 	}
-	s.CertificateMode = ask("证书模式 cloudflare/files", s.CertificateMode)
-	if s.CertificateMode == "cloudflare" && model.NeedsCert(s) {
-		s.Email = ask("ACME 邮箱", s.Email)
+	if model.NeedsCert(s) {
+		fmt.Println("本地证书须覆盖", strings.Join(model.CertDomains(s), "、"))
+		s.CertificateMode = choice("证书来源 files 已有 PEM 完整证书链和私钥 / cloudflare DNS-01 自动签发", s.CertificateMode, "files", "cloudflare")
+		if s.CertificateMode == "cloudflare" {
+			s.Email = required("ACME 账户邮箱（需 Cloudflare 托管证书域名的 DNS）", s.Email)
+		}
 	}
 	if s.CertificateMode == "files" && s.Nodes["hy2"].Enabled {
 		if path := ask("HY2 私有根证书路径（留空保留，输入 - 清除）", ""); path == "-" {
@@ -181,17 +184,29 @@ func menu(ctx context.Context) (err error) {
 			}
 		}
 	}()
+	advanced := false
 	for {
 		fmt.Printf(`
-GBOX %s  ·  VPSKit
-  部署    1 安装或修改    2 状态      4 诊断        5 日志
-  节点   14 协议与端口    3 导出     16 在线订阅   11 轮换凭据
-  域名   18 域名与证书   15 CF 授权  19 证书检查    6 续期
-  升级   17 检查与更新   10 指定核心  7 BBR        20 系统内核
-  恢复    8 加密备份      9 新机恢复 13 事务恢复   12 卸载
-          0 退出
+B-BOX %s · 单机 sing-box 部署
+  1 安装或修改    2 状态          3 导出客户端文件
+  4 诊断         14 协议与端口    16 HTTPS 在线订阅
+  19 证书检查     17 检查与更新    0 退出
 `, model.Version)
+		if advanced {
+			fmt.Print(`  5 日志          6 续期          7 BBR
+  8 加密备份      9 新机恢复      10 指定核心版本
+  11 轮换凭据     12 卸载         13 事务恢复
+  15 CF 授权     18 域名与证书    20 系统内核
+  a 收起高级选项
+`)
+		} else {
+			fmt.Println("  a 展开高级选项")
+		}
 		v := ask("选择", "0")
+		if strings.EqualFold(v, "a") {
+			advanced = !advanced
+			continue
+		}
 		cmd := map[string]string{"1": "configure", "2": "status", "3": "export", "4": "doctor", "5": "logs", "6": "renew", "7": "bbr", "8": "backup", "9": "restore", "10": "upgrade", "11": "rotate", "12": "uninstall", "13": "recover", "14": "node", "15": "cf", "16": "subscription", "17": "update", "18": "domain", "19": "cert", "20": "kernel"}[v]
 		if v == "0" {
 			return nil
@@ -356,7 +371,7 @@ GBOX %s  ·  VPSKit
 			}
 			args = append(args, kind)
 		case "uninstall":
-			if !yes("卸载 VPSKit 服务与程序", false) {
+			if !yes("卸载 B-BOX 服务与程序", false) {
 				continue
 			}
 			args = append(args, "--yes")

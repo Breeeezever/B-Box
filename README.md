@@ -1,8 +1,8 @@
-# GBOX
+# B-BOX
 
-GBOX 是面向个人 Linux VPS 的 sing-box 部署管理器。使用 `vpskit` 命令管理节点、证书、订阅和更新。保留已有的 `/etc/vpskit` 配置、服务名和备份格式。
+B-BOX 是面向个人的单台 Linux VPS 部署工具，使用 sing-box 作为服务端核心。它支持普通公网 VPS 和有服务商端口映射的 NAT 小机。日常用 `vpskit` 管理节点、证书、订阅和更新。现有 `/etc/vpskit` 配置、服务名和备份格式兼容。
 
-[**GBOX v0.4.1**](https://github.com/Breeeezever/GBOX/releases/tag/v0.4.1) 支持 NAT 端口映射、HTTPS 订阅和分组件更新。`vpskit status` 可查看服务、证书、端口和容器资源。新建配置默认使用 sing-box 1.14.9，已有 1.14.7 配置仍可使用。
+[**B-BOX v0.4.1**](https://github.com/Breeeezever/B-Box/releases/tag/v0.4.1) 支持 NAT 端口映射、HTTPS 订阅和分组件更新。`vpskit status` 可查看服务、证书、端口和容器资源。新建配置默认使用 sing-box 1.14.9，已有 1.14.7 配置仍可使用。
 
 [运维和升级手册](docs/OPERATIONS.md) · [订阅](docs/SUBSCRIPTIONS.md) · [Cloudflare](docs/CLOUDFLARE.md) · [验证范围](TEST-REPORT.md) · [更新记录](CHANGELOG.md)
 
@@ -15,6 +15,16 @@ GBOX 是面向个人 Linux VPS 的 sing-box 部署管理器。使用 `vpskit` �
 | 整体更新 | `vpskit update all` | 菜单 17 先预览，追加 `--yes` 才应用 |
 | 域名与授权 | `vpskit domain show` | 菜单 15 管理授权，18 管理域名，19 检查证书 |
 | 网络与系统 | `vpskit bbr status`、`vpskit kernel status` | 菜单 7 管理 BBR，20 单独处理 Linux 内核 |
+
+## 第一次配置
+
+新版首次运行 `sh ./install.sh` 或 `vpskit configure` 时，可快速部署 VLESS + REALITY Vision、AnyTLS + REALITY 或 Hysteria2 中的一种。选择 NAT 时分别填写本机监听端口和服务商提供的公网端口。Hysteria2 需要 UDP 映射。应用前会展示端口、目标站点及证书需求，确认后才继续。
+
+自有 REALITY 回落和 Hysteria2 均要求部署本地证书。向导会说明证书要覆盖的域名以及如何选择已有 PEM 或 Cloudflare DNS-01。速配使用系统 CA 验证已有 PEM，Hysteria2 也可指定私有根 CA。仅启用外部 REALITY 目标且没有其他本地 TLS 服务时，无需本地证书，仍会验证外部 TLS 目标。
+
+需要多个节点、WebSocket、IPv6 或自定义协议参数时，运行 `sh ./install.sh configure --advanced` 或 `vpskit configure --advanced`。已有部署的 `configure` 默认进入完整向导。
+
+在线订阅默认关闭。先用本地文件导入客户端，确实需要远程刷新时再启用订阅。`vpskit subscription show` 会说明格式、适用客户端、节点数和兼容性限制。
 
 ## 能做什么
 
@@ -77,20 +87,20 @@ systemd 使用续期 timer；OpenRC 使用 daily periodic / crond。renew 在需
 
 启动链包含独立的恢复步骤，先恢复未提交的文件事务，再启动 web、跳跃和核心。它在启动阶段不递归启动服务，避免恢复单元与核心互相等待；相关顺序仍需实机验收。
 
-## 从 GBOX 安装
+## 安装 B-BOX
 
-源码、安装入口、版本发布与后续更新统一在 Breeeezever/GBOX 维护。下载入口只读取已发布的稳定 Release；未发布的版本号会报错。源码上传不代表完成 Linux 部署验收。
+源码、安装入口、版本发布与后续更新统一在 Breeeezever/B-Box 维护。下载入口只读取已发布的稳定 Release；未发布的版本号会报错。源码上传不代表完成 Linux 部署验收。
 
 在测试 VPS 上下载并审阅入口，再运行：
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/Breeeezever/GBOX/main/bootstrap.sh -o gbox-install.sh
-sh gbox-install.sh
+curl -fsSL https://raw.githubusercontent.com/Breeeezever/B-Box/main/bootstrap.sh -o b-box-install.sh
+sh b-box-install.sh
 ~~~
 
-bootstrap.sh 从本仓库稳定 Release 下载管理器发行包、检查 SHA256，随后交给本地 install.sh。默认使用最新稳定 Release；可通过 `GBOX_VERSION=0.4.1 sh gbox-install.sh` 固定版本。安装参数会传给管理器，例如 sh gbox-install.sh install --config node.json --token-file /root/cloudflare-token。没有 Release、下载失败或校验不符时停止。需要 curl、GNU tar、系统 CA 及基本 Shell 工具；Alpine 需预先执行 apk add tar，BusyBox tar 不支持此下载入口。脚本不会自动安装系统软件。
+bootstrap.sh 从本仓库稳定 Release 下载管理器发行包、检查 SHA256，随后交给本地 install.sh。默认使用最新稳定 Release；可通过 `GBOX_VERSION=0.4.1 sh b-box-install.sh` 固定版本。安装参数会传给管理器，例如 sh b-box-install.sh install --config node.json --token-file /root/cloudflare-token。没有 Release、下载失败或校验不符时停止。需要 curl、GNU tar、系统 CA 及基本 Shell 工具；Alpine 需预先执行 apk add tar，BusyBox tar 不支持此下载入口。脚本不会自动安装系统软件。
 
-也可从 [v0.4.1](https://github.com/Breeeezever/GBOX/releases/tag/v0.4.1) 下载管理器包和同版本 `SHA256SUMS`。在仅可信管理员可写的目录校验并解压。以下命令用于新装。已有部署先备份，按[升级手册](docs/OPERATIONS.md)运行 `sh ./install.sh update local` 预览。
+下列安装命令使用已发布的版本。上文的新版速配与订阅说明随包含这些功能的发行包提供。也可从 [v0.4.1](https://github.com/Breeeezever/B-Box/releases/tag/v0.4.1) 下载管理器包和同版本 `SHA256SUMS`。在仅可信管理员可写的目录校验并解压。以下命令用于新装。已有部署先备份，按[升级手册](docs/OPERATIONS.md)运行 `sh ./install.sh update local` 预览。
 
 ~~~sh
 sha256sum -c SHA256SUMS

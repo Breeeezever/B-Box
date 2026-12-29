@@ -25,7 +25,7 @@ type updateOptions struct {
 func parseUpdate(args []string) (updateOptions, error) {
 	o := updateOptions{Request: updater.Request{Scope: "check"}}
 	f := fs("update")
-	f.StringVar(&o.ManagerVersion, "manager-version", "", "stable GBOX tag without v")
+	f.StringVar(&o.ManagerVersion, "manager-version", "", "stable B-BOX tag without v")
 	f.StringVar(&o.CoreVersion, "core-version", "", "stable sing-box version")
 	f.StringVar(&o.CoreFile, "core-file", "", "trusted local core, requires explicit version")
 	f.BoolVar(&o.Reinstall, "reinstall", false, "reinstall manager even when current")
@@ -133,7 +133,7 @@ func runUpdate(ctx context.Context, o updateOptions, confirm func() bool) error 
 	if err = model.Validate(candidate); err != nil {
 		return err
 	}
-	fmt.Printf("GBOX %s → %s\nsing-box %s → %s\n", current, plan.Manager, s.CoreVersion, cv)
+	fmt.Printf("B-BOX %s → %s\nsing-box %s → %s\n", current, plan.Manager, s.CoreVersion, cv)
 	if !plan.ReplaceManager && !plan.ReplaceCore {
 		fmt.Println("无需更新。")
 		return nil

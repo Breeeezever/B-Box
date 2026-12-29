@@ -1,7 +1,9 @@
-# GBOX 0.4.1 架构与边界
+# B-BOX 架构与维护指南
 
 `cmd/vpskit` 将菜单、节点、域名、DNS、证书、授权、订阅、系统内核与更新分开处理。命令只为特定操作构造候选配置。`internal/model` 负责状态校验和端口范围，`internal/app` 统一执行应用与回滚。命令示例见 [运维手册](OPERATIONS.md)。下方历史实验按原版本保留。
 
+- 首次部署速配和完整向导均从现有模型生成候选。`configureSession` 负责脱敏预览和确认，确认后的回调负责读取部署凭据、外部验证与事务应用。速配使用系统 CA 或显式指定的 Hysteria2 私有根 CA。
+- `internal/client` 共用协议兼容规则，以确定实际导出内容、菜单说明和节点数。调整兼容性时同时测试文件内容和 CLI 输出，避免提示与实际配置不一致。
 - `update` 先确定版本和范围。`internal/core` 共用发行包下载、路径约束、平台选择、摘要校验和临时文件发布逻辑。管理器变更由验证后的候选进程在取得管理锁后执行，新旧程序不会互相等待同一把锁。
 - `domain`、`node` 和 `subscription` 的预览只读取配置。离线候选以独占方式新建文件。在线修改拒绝丢弃未提交编辑。由 `configure` 导入的授权在事务快照之后保存，独立的 `cf login` 可在部署前保存授权。
 - 跳跃端口段由 `model.HopRanges` 统一解析。预检、导出、映射、nft 规则与健康检查使用同一范围。系统包升级单独执行，BBR 单独保存 sysctl 原值。
@@ -59,7 +61,7 @@ RealityMode/External 提供全局默认，reality/anytls 节点分别可用 Targ
 
 WS 直连时连接 VPS 地址，Host/SNI 使用节点 Host；CDN 时连接 Host 域名，Host/SNI/路径保持一致。CDN 域名不得与启用 self 目标的直连域名冲突。HY2 跳跃范围及间隔由模型统一解析，客户端导出与自有 nft UDP 规则一致；Mihomo hop-interval 按其原生字段要求输出秒数字符串。只管理 inet vpskit 表，不执行 flush ruleset。IPv6 默认关闭，开启仍需验证 DNS、路由和云安全组。
 
-交互向导提供逐节点开关、名称、公网端口、指纹、self/external、external 端口，以及 fallback/WS 内部端口、WS 直连/CDN、HY2 跳跃/混淆、证书模式入口。回车保留已有 external 端口与跳跃范围；布尔输入支持中英文并拒绝拼写错误。salamander 可从受限密码文件更新，提示不回显秘密；菜单恢复可传 Token 文件。
+完整向导（`vpskit configure --advanced`）提供逐节点开关、名称、公网端口、指纹、self/external、external 端口，以及 fallback/WS 内部端口、WS 直连/CDN、HY2 跳跃/混淆、证书模式入口。回车保留已有 external 端口与跳跃范围；布尔输入支持中英文并拒绝拼写错误。salamander 可从受限密码文件更新，提示不回显秘密；菜单恢复可传 Token 文件。
 
 ## 应用事务与失败恢复
 

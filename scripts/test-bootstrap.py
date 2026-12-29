@@ -26,15 +26,20 @@ class BootstrapTests(unittest.TestCase):
         self.bin.mkdir()
         self.result = self.root / "executed"
         self.env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-                        GBOX_VERSION=VERSION, GBOX_REPOSITORY="Breeeezever/GBOX",
+                        GBOX_VERSION=VERSION,
                         GBOX_TEST_FIXTURES=str(self.root), GBOX_TEST_RESULT=str(self.result), GBOX_TEST_VERSION=VERSION)
+        self.env.pop("GBOX_REPOSITORY", None)
         self.tool("id", "#!/bin/sh\nprintf '0\\n'\n")
         self.tool("uname", "#!/bin/sh\ncase \"$1\" in -s) echo Linux;; -m) echo x86_64;; esac\n")
         self.tool("curl", """#!/usr/bin/env python3
 import os, pathlib, shutil, sys
 args = sys.argv[1:]
+repository = os.environ.get('GBOX_REPOSITORY', 'Breeeezever/B-Box')
+base = 'https://github.com/' + repository + '/releases/'
+assert args[-1].startswith(base), args[-1]
 if '--head' in args:
-    print('https://github.com/Breeeezever/GBOX/releases/tag/v' + os.environ['GBOX_TEST_VERSION'], end='')
+    assert args[-1] == base + 'latest', args[-1]
+    print(base + 'tag/v' + os.environ['GBOX_TEST_VERSION'], end='')
 else:
     source = pathlib.Path(os.environ['GBOX_TEST_FIXTURES']) / args[-1].rsplit('/',1)[1]
     shutil.copyfile(source, args[args.index('--output')+1])
@@ -84,9 +89,28 @@ else:
                        check=True, capture_output=True, timeout=30)
         self.assertEqual(self.result.read_text().splitlines()[1:-1], args)
 
+    def test_advanced_configure_is_forwarded(self):
+        self.bundle()
+        args = ["configure", "--advanced"]
+        subprocess.run(["sh", str(BOOTSTRAP), *args], cwd=self.root, env=self.env,
+                       check=True, capture_output=True, timeout=30)
+        self.assertEqual(self.result.read_text().splitlines()[1:-1], args)
+
+    def test_configure_rejects_unknown_flags(self):
+        self.bundle()
+        result = subprocess.run(["sh", str(BOOTSTRAP), "configure", "--unknown"],
+                                cwd=self.root, env=self.env, capture_output=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.result.exists())
+
     def test_latest_release_resolution(self):
         self.bundle()
         self.env.pop("GBOX_VERSION")
+        self.run_bootstrap(True)
+
+    def test_explicit_repository_override(self):
+        self.bundle()
+        self.env["GBOX_REPOSITORY"] = "example/custom"
         self.run_bootstrap(True)
 
     def test_corrupted_archive_never_executes(self):

@@ -15,7 +15,7 @@ import (
 const (
 	apiRoot = "https://api.github.com/repos/"
 	SingBox = "SagerNet/sing-box"
-	GBOX    = "Breeeezever/GBOX"
+	GBOX    = "Breeeezever/B-Box"
 )
 
 var managerVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)

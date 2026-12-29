@@ -1,6 +1,6 @@
 # HTTPS 在线订阅
 
-`configure` 默认保持订阅关闭。启用后生成独立的 256 位随机令牌。菜单 16 可查看状态和轮换令牌。日常安装、更新和状态输出不打印链接。需要导入时在私密终端运行 `vpskit subscription show`。旧版 v0.2.4 不含本功能。
+`configure` 默认保持订阅关闭。启用后生成独立的 256 位随机令牌。菜单 16 可查看状态和轮换令牌。日常安装、更新和状态输出不打印链接。需要导入时在私密终端运行 `vpskit subscription show`。查看时会同时显示格式、适用客户端、节点数以及节点被省略的原因。`vpskit export` 说明本地文件的用途，且不会输出带令牌的订阅地址。旧版 v0.2.4 不含在线订阅。
 
 `subscription enable --interval-hours 12` 设置建议刷新间隔，允许 1–168 小时，默认 6 小时。启用、轮换或停用时加 `--dry-run` 可查看脱敏结果。独立端口只在该监听器发布订阅。共用模式优先使用 self REALITY 回落，再选 WS，校验 HTTP Host 和 TLS SNI。反向代理需保留已配置的订阅域名，应禁用对应路径的访问日志和缓存。
 
@@ -10,12 +10,12 @@
 
 订阅令牌与节点密码、Cloudflare Token 分开。错误或失效令牌返回 404；只支持 GET、HEAD；响应禁止缓存，不记录 URL 访问日志。固定允许四种格式，不将私有导出目录挂为静态目录，不提供服务端 JSON、REALITY 私钥或 CF 凭据。
 
-| 格式 | URL 末尾 | 节点范围 |
+| 格式 | URL 末尾 | 导入方式与节点范围 |
 | --- | --- | --- |
-| sing-box 完整配置 | sing-box.json | 所有启用协议，包括 AnyTLS + REALITY |
-| Mihomo 配置 | mihomo.yaml | VLESS REALITY、WS、HY2；省略 AnyTLS + REALITY |
-| 通用 Base64 | base64 | 对可移植 URI 列表进行 Base64 编码 |
-| 明文节点 URI | links.txt | 与本机 URI 导出一致 |
+| sing-box 完整配置 | sing-box.json | 客户端需支持导入完整 JSON。包含所有启用协议 |
+| Mihomo 完整配置 | mihomo.yaml | 客户端需支持导入完整 YAML。包含 VLESS REALITY、WS、HY2。省略 AnyTLS + REALITY |
+| Base64 节点列表 | base64 | 适用于明确支持 Base64 节点订阅的客户端 |
+| 明文节点 URI | links.txt | 每行一个节点链接，客户端需支持对应协议 |
 
 HY2 使用私有 CA 时，通用 URI 无法携带完整验证策略，该节点只在 sing-box/Mihomo 文件中提供。只有不支持格式的节点时，继续沿用现有导出的拒绝策略，不伪造兼容条目。
 
@@ -53,6 +53,6 @@ rotate 只轮换订阅令牌，节点凭据保持；成功后旧 URL 立即失�
 
 ## 参考与验收
 
-参考 dun 固定提交 b59a86c 的 web.go：令牌路径、实时状态读取和禁止缓存；参考 AgroSB 固定提交 7733970 的多格式导出和修改后同步刷新。GBOX 独立实现，继续以已提交状态为发布基线，并保留 AnyTLS REALITY 的客户端能力限制。
+参考 dun 固定提交 b59a86c 的 web.go：令牌路径、实时状态读取和禁止缓存；参考 AgroSB 固定提交 7733970 的多格式导出和修改后同步刷新。B-BOX 独立实现，继续以已提交状态为发布基线，并保留 AnyTLS REALITY 的客户端能力限制。
 
 新增覆盖：鉴权、HEAD/GET、编码路径与越界拒绝、令牌轮换/禁用、草稿隔离、NAT 两侧端口、证书域名集合、共用/独立入口的真实 TLS1.3/h2，以及离线 CLI 候选。实机与构建结果见 TEST-REPORT.md；不将本地测试推算为所有系统或客户端前端均已验证。

@@ -79,3 +79,17 @@ func TestPublicModeDoesNotReusePrivateLeaf(t *testing.T) {
 		t.Fatal("private leaf reused for public mode")
 	}
 }
+
+func TestFilesModeStrictTrustRejectsUntrustedLeaf(t *testing.T) {
+	s := testState()
+	s.CertificateMode = "files"
+	p := model.PathsAt(t.TempDir())
+	chain, key := testPair(t, certificateNames(s), time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
+	installFixture(t, p, chain, key)
+	if err := Ensure(context.Background(), s, p, Options{}); err != nil {
+		t.Fatalf("the legacy file-import policy rejects a matching certificate: %v", err)
+	}
+	if err := Ensure(context.Background(), s, p, Options{RequireSystemTrust: true}); err == nil {
+		t.Fatal("strict file import accepted a chain outside the system trust store")
+	}
+}

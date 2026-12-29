@@ -43,13 +43,13 @@ func main() {
 	}
 }
 func usage() {
-	fmt.Printf(`VPSKit %s — Go 管理器 / 独立 sing-box
+	fmt.Printf(`B-BOX %s · 单机 sing-box 部署管理器
   vpskit [menu]                          进入交互菜单
   vpskit init --out node.json [--server IP --domain DOMAIN --ws-domain DOMAIN]
   vpskit validate --config node.json
   vpskit render --config node.json --out ./review
   vpskit install --config node.json [--token-file FILE] [--core-file FILE]
-  vpskit configure                   交互修改配置 / 首次配置
+  vpskit configure [--advanced]          首次速配或修改已有配置
   vpskit cf login|check [--config FILE | --domain DOMAIN] [--token-file FILE]
   vpskit cf status [--config FILE | --domain DOMAIN] | cf logout
   vpskit apply [--config FILE]        校验、应用，失败恢复
@@ -225,7 +225,7 @@ func saveExports(s *model.State, dest string) error {
 		}
 	}
 	fmt.Println("客户端文件：", dest)
-	printSubscriptions(s)
+	printExportSummary(os.Stdout, s)
 	return nil
 }
 func readSource(path string, limit int64) ([]byte, error) {
@@ -337,8 +337,15 @@ func run(ctx context.Context, args []string) (err error) {
 	default:
 		return fmt.Errorf("未知命令 %s", cmd)
 	}
+	advanced := false
 	switch cmd {
-	case "configure", "doctor", "logs", "renew", "recover", "recover-boot", "hop-clear", "serve":
+	case "configure":
+		f := fs(cmd)
+		f.BoolVar(&advanced, "advanced", false, "完整配置向导")
+		if err := parseOnlyFlags(f, args); err != nil {
+			return err
+		}
+	case "doctor", "logs", "renew", "recover", "recover-boot", "hop-clear", "serve":
 		if len(args) != 0 {
 			return fmt.Errorf("%s takes no arguments", cmd)
 		}
@@ -470,31 +477,28 @@ func run(ctx context.Context, args []string) (err error) {
 				return e
 			}
 		}
-		s, e = wizard(s)
-		if e != nil {
-			return e
-		}
-		var token, chain, key string
-		if model.NeedsCert(s) && s.CertificateMode == "cloudflare" {
-			if er := authorizeCloudflare(ctx, paths, model.CertDomains(s), "", false, cert.Options{}, promptCloudflareToken, os.Stdout, func(t string) error { token = t; return nil }); er != nil {
+		return configureSession(s, fresh, advanced, os.Stdout, func(candidate *model.State, quick bool) error {
+			var token, chain, key string
+			if model.NeedsCert(candidate) && candidate.CertificateMode == "cloudflare" {
+				if er := authorizeCloudflare(ctx, paths, model.CertDomains(candidate), "", false, cert.Options{}, promptCloudflareToken, os.Stdout, func(t string) error { token = t; return nil }); er != nil {
+					return er
+				}
+			}
+			if model.NeedsCert(candidate) && candidate.CertificateMode == "files" {
+				chain = ask("现有完整证书链文件", paths.Cert())
+				key = ask("现有证书私钥文件", paths.Key())
+			}
+			// A normal uninstall retains applied state but removes the core.
+			installCore, er := configureNeedsCore(paths, fresh)
+			if er != nil {
 				return er
 			}
-		}
-		if model.NeedsCert(s) && s.CertificateMode == "files" {
-			chain = ask("现有完整证书链文件", paths.Cert())
-			key = ask("现有证书私钥文件", paths.Key())
-		}
-		// A normal uninstall retains applied state but removes the core. The
-		// same configure entry must support reinstalling that saved deployment.
-		installCore, er := configureNeedsCore(paths, fresh)
-		if er != nil {
-			return er
-		}
-		options := app.Options{}
-		if token != "" {
-			options.Prepare = func(context.Context) error { return cert.SaveCloudflareToken(paths, token) }
-		}
-		return activate(ctx, m, engine, s, installCore, "", "", chain, key, options)
+			options := app.Options{}
+			if token != "" {
+				options.Prepare = func(context.Context) error { return cert.SaveCloudflareToken(paths, token) }
+			}
+			return activateWithTrust(ctx, m, engine, candidate, installCore, "", "", chain, key, options, quick && candidate.HY2CA == "")
+		})
 	case "hop-clear":
 		return m.ClearHop(ctx)
 	case "logs":
@@ -731,6 +735,10 @@ func verifyCoreVersion(ctx context.Context, binary, version string) error {
 	return errors.New("已安装核心版本与配置不一致；请用 upgrade 显式升级")
 }
 func activate(ctx context.Context, m *platform.Manager, engine *app.Engine, s *model.State, install bool, tokenFile, coreFile, chainFile, keyFile string, options app.Options) error {
+	return activateWithTrust(ctx, m, engine, s, install, tokenFile, coreFile, chainFile, keyFile, options, false)
+}
+
+func activateWithTrust(ctx context.Context, m *platform.Manager, engine *app.Engine, s *model.State, install bool, tokenFile, coreFile, chainFile, keyFile string, options app.Options, requireSystemTrustForFiles bool) error {
 	if e := model.Validate(s); e != nil {
 		return e
 	}
@@ -774,7 +782,7 @@ func activate(ctx context.Context, m *platform.Manager, engine *app.Engine, s *m
 		if e != nil {
 			return e
 		}
-		if _, e = cert.Inspect(s, chain, key, false); e != nil {
+		if _, e = cert.Inspect(s, chain, key, requireSystemTrustForFiles); e != nil {
 			return e
 		}
 	}
@@ -816,15 +824,15 @@ func activate(ctx context.Context, m *platform.Manager, engine *app.Engine, s *m
 		if er = refreshManager(c, m, exe); er != nil {
 			return er
 		}
-		return cert.Ensure(c, s, paths, cert.Options{Token: token, RequireSystemTrust: s.CertificateMode == "cloudflare"})
+		return cert.Ensure(c, s, paths, cert.Options{Token: token, RequireSystemTrust: s.CertificateMode == "cloudflare" || requireSystemTrustForFiles})
 	}
 	options.Prepare = prepare
 	if e = engine.Apply(ctx, s, options); e != nil {
 		return e
 	}
 	fmt.Println("已应用配置，客户端文件：", paths.Exports())
-	if !options.PreserveEditable && s.Subscription != nil {
-		fmt.Println("订阅已启用。请在私密终端执行 vpskit subscription show 查看链接。")
+	if !options.PreserveEditable {
+		printExportSummary(os.Stdout, s)
 	}
 	for _, p := range model.Listeners(s, false) {
 		fmt.Printf("本机需放行 %s %d (%s)\n", p.Protocol, p.Number, p.Purpose)

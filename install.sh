@@ -3,12 +3,12 @@
 set -eu
 umask 077
 
-fail() { printf 'vpskit installer: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'B-BOX installer: %s\n' "$*" >&2; exit 1; }
 usage() {
     cat <<'USAGE'
 Usage:
   sh ./install.sh                         # interactive configure
-  sh ./install.sh configure
+  sh ./install.sh configure [--advanced]
   sh ./install.sh install --config FILE [--token-file FILE] [--core-file FILE]
                          [--chain-file FILE --key-file FILE]
   sh ./install.sh update local [--core-version VERSION --core-file FILE] [--yes]
@@ -24,7 +24,8 @@ if [ "$#" -eq 0 ]; then set -- configure; fi
 case "$1" in
     --help|-h|help) usage; exit 0 ;;
     configure)
-        [ "$#" -eq 1 ] || fail 'configure takes no arguments'
+        [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = --advanced ]; } ||
+            fail 'configure accepts only --advanced'
         ;;
     install|restore) ;;
     update) [ "${2:-}" = local ] || fail 'only update local is supported by this entry point' ;;

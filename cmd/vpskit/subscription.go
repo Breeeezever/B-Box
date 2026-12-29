@@ -4,6 +4,8 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
+	"os"
 	"strconv"
 
 	"vpskit/internal/app"
@@ -21,18 +23,66 @@ func subscriptionStatus(s *model.State) {
 	fmt.Printf("订阅 HTTPS %s:%d，入口 %s，建议刷新间隔 %d 小时。查看链接请用 subscription show。\n", host, port, model.SubscriptionListener(s), s.Subscription.RefreshHours())
 }
 func printSubscriptions(s *model.State) {
-	urls := client.SubscriptionURLs(s)
-	if len(urls) == 0 {
+	if s.Subscription == nil {
 		fmt.Println("在线订阅未启用；使用 subscription enable 配置。")
 		return
 	}
-	for _, kind := range []string{"sing-box", "Mihomo", "Base64", "URI"} {
-		if kind != "sing-box" && !s.Nodes["reality"].Enabled && !s.Nodes["ws"].Enabled && (!s.Nodes["hy2"].Enabled || kind != "Mihomo" && s.HY2CA != "") {
+	printClientFormats(os.Stdout, s, true)
+}
+
+func printExportSummary(w io.Writer, s *model.State) {
+	printClientFormats(w, s, false)
+	if s.Subscription != nil {
+		fmt.Fprintln(w, "在线订阅已启用。请在私密终端执行 vpskit subscription show 查看链接。")
+	}
+}
+
+func printClientFormats(w io.Writer, s *model.State, online bool) {
+	c := client.ClientCoverage(s)
+	type format struct {
+		kind, file, title, description string
+		count                          int
+	}
+	formats := []format{
+		{"sing-box", "sing-box.json", "sing-box 完整 JSON", "给支持完整 sing-box JSON 的客户端", c.SingBox},
+		{"Mihomo", "mihomo.yaml", "Mihomo 完整 YAML", "给支持完整 Mihomo YAML 的客户端", c.Mihomo},
+		{"URI", "links.txt", "明文节点 URI", "逐行导入节点，客户端须支持相应协议", c.URI},
+	}
+	var urls map[string]string
+	if online {
+		fmt.Fprintln(w, "以下订阅链接包含访问令牌，请私密保存。")
+		urls = client.SubscriptionURLs(s)
+		formats = append(formats, format{"Base64", "", "Base64 节点列表", "给明确支持 Base64 节点列表订阅的客户端", c.URI})
+	} else {
+		formats = append(formats, format{"", "sing-box-outbounds.json", "", "供合并到现有 sing-box 配置", c.SingBox})
+		fmt.Fprintln(w, "这些客户端文件含节点凭据，请私密保存。")
+	}
+	for _, f := range formats {
+		label := f.file
+		if online {
+			label = f.title
+		}
+		if f.count == 0 {
+			msg := "当前无兼容节点"
+			if !online && f.kind == "Mihomo" {
+				msg += "，文件默认拒绝连接"
+			}
+			fmt.Fprintf(w, "  %s · %s\n", label, msg)
 			continue
 		}
-		fmt.Printf("%s 订阅：%s\n", kind, urls[kind])
+		fmt.Fprintf(w, "  %s · %d 个节点，%s\n", label, f.count, f.description)
+		if online {
+			if link := urls[f.kind]; link != "" {
+				fmt.Fprintln(w, "    "+link)
+			}
+		}
 	}
-	fmt.Println("AnyTLS + REALITY 使用 sing-box；Mihomo/通用 URI 只包含其支持的协议。订阅地址包含访问令牌，请私密保存。")
+	if c.HasAnyTLS {
+		fmt.Fprintln(w, "  本版 AnyTLS + REALITY 仅导出到 sing-box JSON。")
+	}
+	if c.HasPrivateHY2 {
+		fmt.Fprintln(w, "  私有 CA 的 Hysteria2 请用完整配置，URI 和 Base64 无法通用地携带 CA 校验信息。")
+	}
 }
 
 func subscriptionWizard(s *model.State) error {

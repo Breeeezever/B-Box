@@ -18,7 +18,7 @@ import (
 func TestManagerReleaseVerification(t *testing.T) {
 	const root = "GBOX-0.3.1"
 	const file = root + "-linux-amd64-arm64.tar.gz"
-	const url = "https://github.com/Breeeezever/GBOX/releases/download/v0.3.1/" + file
+	const url = "https://github.com/Breeeezever/B-Box/releases/download/v0.3.1/" + file
 	for _, scenario := range []string{"amd64", "arm64", "bad-hash", "duplicate", "wrong-tag", "wrong-repository", "preview", "link", "missing"} {
 		t.Run(scenario, func(t *testing.T) {
 			arch := "amd64"

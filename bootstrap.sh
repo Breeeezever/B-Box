@@ -7,11 +7,11 @@ export LC_ALL
 # User defaults must not override TLS policy or tar's inventory/extraction rules.
 unset TAR_OPTIONS GZIP
 
-fail() { printf 'GBOX bootstrap: %s\n' "$*" >&2; exit 1; }
+fail() { printf 'B-BOX bootstrap: %s\n' "$*" >&2; exit 1; }
 usage() {
     cat <<'USAGE'
 Usage:
-  sh bootstrap.sh [configure]
+  sh bootstrap.sh [configure [--advanced]]
   sh bootstrap.sh install --config FILE [--token-file FILE] [--core-file FILE]
                           [--chain-file FILE --key-file FILE]
   sh bootstrap.sh update local [--core-version VERSION --core-file FILE] [--yes]
@@ -21,7 +21,7 @@ Usage:
 Requires Linux, root, amd64/arm64, curl, GNU tar, awk, sha256sum and mktemp.
 Alpine: install GNU tar beforehand with apk add tar (BusyBox tar is unsupported).
 Bootstrap never installs dependencies.
-GBOX_REPOSITORY defaults to Breeeezever/GBOX (an owner/repo override is allowed).
+GBOX_REPOSITORY defaults to Breeeezever/B-Box (an owner/repo override is allowed).
 GBOX_VERSION pins a stable version, e.g. 0.2.1 or v0.2.1; unset/empty uses the
 latest stable release. Its tag must be vMAJOR.MINOR.PATCH.
 
@@ -37,7 +37,10 @@ USAGE
 if [ "$#" -eq 0 ]; then set -- configure; fi
 case "$1" in
     --help|-h|help) usage; exit 0 ;;
-    configure) [ "$#" -eq 1 ] || fail 'configure takes no arguments' ;;
+    configure)
+        [ "$#" -eq 1 ] || { [ "$#" -eq 2 ] && [ "$2" = --advanced ]; } ||
+            fail 'configure accepts only --advanced'
+        ;;
     install|restore) ;;
     update) [ "${2:-}" = local ] || fail 'only update local is supported by this entry point' ;;
     *) fail 'expected configure, install, update local or restore; use --help' ;;
@@ -63,7 +66,7 @@ case "$tar_version" in
     *) fail 'GNU tar is required; on Alpine run: apk add tar (BusyBox tar is unsupported)' ;;
 esac
 
-repository=${GBOX_REPOSITORY-Breeeezever/GBOX}
+repository=${GBOX_REPOSITORY-Breeeezever/B-Box}
 case "$repository" in
     ''|*[!A-Za-z0-9._/-]*) fail 'GBOX_REPOSITORY must be a valid owner/repo' ;;
 esac
@@ -136,7 +139,7 @@ download() {
         --fail --silent --show-error --location --max-redirs 10 \
         --connect-timeout 15 --max-time 600 --output "$2" "$1"
 }
-printf 'GBOX bootstrap: downloading %s from %s\n' "$asset" "$repository" >&2
+printf 'B-BOX bootstrap: downloading %s from %s\n' "$asset" "$repository" >&2
 download "$download_base/SHA256SUMS" "$stage/SHA256SUMS" ||
     fail "cannot download release SHA256SUMS for v$version; publish the release and required assets first, or check network access"
 download "$download_base/$asset" "$stage/$asset" ||

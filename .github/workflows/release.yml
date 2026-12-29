@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'Breeeezever/GBOX'
+    if: github.repository == 'Breeeezever/B-Box'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -61,4 +61,4 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" \
             "dist/GBOX-${RELEASE_TAG#v}-linux-amd64-arm64.tar.gz" dist/SHA256SUMS \
-            --verify-tag --title "GBOX $RELEASE_TAG" --generate-notes
+            --verify-tag --title "B-BOX $RELEASE_TAG" --generate-notes

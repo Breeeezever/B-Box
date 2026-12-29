@@ -1,6 +1,6 @@
-# GBOX 仓库与发布
+# B-BOX 仓库与发布
 
-源码与发行源统一为 Breeeezever/GBOX。项目名称为 GBOX，当前 Go module、命令、状态目录和服务名前缀仍为 vpskit；重命名这些标识需要单独设计迁移。
+源码和发行包由 Breeeezever/B-Box 维护。Go 模块、命令、状态目录和服务名前缀继续使用 vpskit。归档名保留 GBOX 前缀，兼容已有发行包和引导脚本。
 
 ## 源码发布检查（2026-12-03）
 

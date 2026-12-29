@@ -85,7 +85,7 @@ func Ensure(ctx context.Context, s *model.State, p model.Paths, o Options) error
 	}
 	switch s.CertificateMode {
 	case "files":
-		_, err = InspectFiles(s, p.Cert(), p.Key(), false)
+		_, err = InspectFiles(s, p.Cert(), p.Key(), o.RequireSystemTrust)
 		return err
 	case "cloudflare":
 	default:

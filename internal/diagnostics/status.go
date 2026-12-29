@@ -160,7 +160,7 @@ func yn(b *bool) string {
 	return "否"
 }
 func (r Snapshot) WriteText(w io.Writer) {
-	fmt.Fprintf(w, "GBOX %s    sing-box 配置版本 %s    %s\n", r.Manager, r.Core, r.Init)
+	fmt.Fprintf(w, "B-BOX %s    sing-box 配置版本 %s    %s\n", r.Manager, r.Core, r.Init)
 	if r.Transaction {
 		fmt.Fprintln(w, "存在待处理事务，以下信息可能反映中间状态。请执行 vpskit recover。")
 	}
